@@ -32,6 +32,7 @@ internal class Captured : Exception { }
 
 public class Recorder : ModSystem
 {
+    private static readonly string PulseOff = Environment.GetEnvironmentVariable("TT_PULSE_OFF");
     private static readonly MethodInfo Draw = typeof(Main).GetMethod("MouseText_DrawItemTooltip",
         BindingFlags.Instance | BindingFlags.NonPublic);
     internal static object Game, Modified;
@@ -50,7 +51,8 @@ public class Recorder : ModSystem
         {
             using (output = File.CreateText("cases.jsonl"))
             {
-                Main.mouseTextColor = byte.MaxValue;
+                Main.mouseTextColor = PulseOff == null ? byte.MaxValue : byte.Parse(PulseOff);
+                ModContent.GetInstance<Config>().textPulse = PulseOff == null;
                 LanguageManager.Instance.SetLanguage("en-US");
                 Main.player[Main.myPlayer] = new Player();
                 for (int type = 1; type < ItemLoader.ItemCount; type++)
@@ -162,6 +164,8 @@ public class Recorder : ModSystem
         player.discountAvailable = true;
         Record("discount", new Item(ItemID.WoodenBow) { buy = true, isAShopItem = true });
         Record("cheap", new Item(ItemID.Wood) { value = 1, stack = 10 });
+        if (PulseOff != null)
+            Record("medals", new Item(ItemID.WoodenBow) { buy = true, shopSpecialCurrency = CustomCurrencyID.DefenderMedals });
         Main.SetNPCShopIndex(0);
     }
 }

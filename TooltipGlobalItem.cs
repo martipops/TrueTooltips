@@ -298,7 +298,7 @@ internal partial class TooltipGlobalItem : GlobalItem
         if (rare is ItemRarityID.Quest or ItemRarityID.Gray or >= ItemRarityID.Blue and <= ItemRarityID.Purple)
             return ItemRarity.GetColor(rare);
 
-        byte pulse = TooltipLineCompat.TooltipPulse(Main.mouseTextColor);
-        return new Color(pulse, pulse, pulse, pulse);
+        // The game applies the pulse to OverrideColor when drawing the line.
+        return Color.White;
     }
 }

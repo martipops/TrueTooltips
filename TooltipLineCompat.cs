@@ -2,6 +2,7 @@ using Microsoft.Xna.Framework;
 using MonoMod.Cil;
 using System;
 using Terraria;
+using Terraria.GameContent.UI;
 using Terraria.ModLoader;
 
 namespace TrueTooltips;
@@ -15,14 +16,25 @@ internal static class TooltipLineCompat
     public static byte TooltipPulse(byte pulse) =>
         ModContent.GetInstance<Config>().textPulse ? pulse : byte.MaxValue;
 
-    // Only change what the item tooltip reads, never the saved setting or cursor color.
-    public static void CustomizeItemTooltip(ILContext context)
+    public static void Load()
+    {
+        IL_Main.MouseText_DrawItemTooltip += CustomizeItemTooltip;
+        // Single-coin currencies bake the pulse into a color tag before the line is drawn.
+        IL_CustomCurrencySingleCoin.GetPriceText += ApplyTextPulse;
+    }
+
+    private static void CustomizeItemTooltip(ILContext context)
     {
         var cursor = new ILCursor(context);
         if (cursor.TryGotoNext(MoveType.After, i => i.MatchLdsfld<Main>(nameof(Main.SettingsEnabled_OpaqueBoxBehindTooltips))))
             cursor.EmitDelegate<Func<bool, bool>>(_ => false);
 
-        cursor.Index = 0;
+        ApplyTextPulse(context);
+    }
+
+    private static void ApplyTextPulse(ILContext context)
+    {
+        var cursor = new ILCursor(context);
         while (cursor.TryGotoNext(MoveType.After, i => i.MatchLdsfld<Main>(nameof(Main.mouseTextColor))))
             cursor.EmitDelegate<Func<byte, byte>>(TooltipPulse);
     }
