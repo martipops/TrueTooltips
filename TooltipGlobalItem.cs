@@ -1,28 +1,18 @@
 using Microsoft.Xna.Framework;
-using Microsoft.Xna.Framework.Graphics;
 using System;
 using System.Collections.Generic;
-using System.Collections.ObjectModel;
 using System.Linq;
 using Terraria;
-using Terraria.GameContent;
 using Terraria.GameContent.UI;
 using Terraria.ID;
 using Terraria.Localization;
 using Terraria.ModLoader;
-using Terraria.UI.Chat;
 
 namespace TrueTooltips;
 
-internal class TooltipGlobalItem : GlobalItem
+internal partial class TooltipGlobalItem : GlobalItem
 {
     private const string LocalizationRoot = "Mods.TrueTooltips.Configs.Config.";
-
-    // Extra width per line, kept so tooltip widths stay as they have always been.
-    private const int TextWidthPadding = 10;
-
-    // Size in pixels of the corners in the panel textures.
-    private const int PanelCornerSize = 10;
 
     // The ammo line goes right after the last of these, ahead of the item's description.
     private static readonly HashSet<string> LinesBeforeAmmo = new()
@@ -49,74 +39,10 @@ internal class TooltipGlobalItem : GlobalItem
 
     private static Player Player => Main.LocalPlayer;
 
-    public override bool PreDrawTooltip(Item item, ReadOnlyCollection<TooltipLine> lines, ref int x, ref int y)
-    {
-        Config config = Config;
-
-        // Item textures load on demand, so this one might not be available yet.
-        Main.instance.LoadItem(item.type);
-        Texture2D texture = TextureAssets.Item[item.type].Value;
-        Rectangle frame = Main.itemAnimations[item.type]?.GetFrame(texture) ?? texture.Frame();
-
-        int textWidth = 0;
-        int textHeight = -config.spacing;
-        foreach (TooltipLine line in lines)
-        {
-            Vector2 size = ChatManager.GetStringSize(FontAssets.MouseText.Value, line.Text, Vector2.One);
-            textWidth = Math.Max(textWidth, (int)size.X + TextWidthPadding);
-            textHeight += (int)size.Y + config.spacing;
-        }
-
-        // The icon box is a square, large enough for the sprite plus its border padding.
-        int iconSize = Math.Max(Math.Max(frame.Width, frame.Height), config.spriteMin);
-        int borderPadding = config.spriteBorder ? config.spriteBorderPadding : 0;
-        int iconBoxSize = config.sprite ? iconSize + borderPadding * 2 : 0;
-        int textOffsetX = config.sprite ? iconBoxSize + config.spriteTextPadding : 0;
-
-        int panelWidth = config.paddingLeft + textOffsetX + textWidth + config.paddingRight;
-        int panelHeight = config.paddingTop + Math.Max(textHeight, iconBoxSize) + config.paddingBottom;
-
-        // If the panel is bigger than the screen, keep its top left corner visible.
-        int panelX = Math.Max(0, Math.Min(x + config.x, Main.screenWidth - panelWidth));
-        int panelY = Math.Max(0, Math.Min(y + config.y, Main.screenHeight - panelHeight));
-
-        DrawPanel(new Rectangle(panelX, panelY, panelWidth, panelHeight), config.bgColor, config.borderColor);
-
-        if (config.sprite)
-        {
-            int boxX = panelX + config.paddingLeft;
-            int boxY = panelY + config.paddingTop;
-
-            if (config.spriteBorder)
-                DrawPanel(new Rectangle(boxX, boxY, iconBoxSize, iconBoxSize), config.spritebgColor, config.borderColor);
-
-            var spritePosition = new Vector2(
-                boxX + borderPadding + (iconSize - frame.Width) / 2,
-                boxY + borderPadding + (iconSize - frame.Height) / 2);
-
-            // Same as how the game draws items in inventory slots: tinted items like Gel need a second pass.
-            Main.spriteBatch.Draw(texture, spritePosition, frame, item.GetAlpha(Color.White));
-            if (item.color != default)
-                Main.spriteBatch.Draw(texture, spritePosition, frame, item.GetColor(Color.White));
-        }
-
-        x = panelX + config.paddingLeft + textOffsetX;
-        y = panelY + config.paddingTop;
-        return true;
-    }
-
-    public override bool PreDrawTooltipLine(Item item, DrawableTooltipLine line, ref int yOffset)
-    {
-        if (Config.spacing != 0)
-            yOffset = Config.spacing;
-
-        return true;
-    }
-
     public override void ModifyTooltips(Item item, List<TooltipLine> lines)
     {
         Config config = Config;
-        Item ammo = config.ammoLine ? FindAmmo(item) : null;
+        Item ammo = config.ammoLine ? ItemStats.FindAmmo(item) : null;
 
         if (item.type == ItemID.CoinGun)
             AddCoinGunLines(item, lines, config);
@@ -148,58 +74,6 @@ internal class TooltipGlobalItem : GlobalItem
             lines.Find(l => l.Name == "CritChance")?.Hide();
 
         ApplyLineColors(lines, config);
-    }
-
-    private static void DrawPanel(Rectangle area, Color fill, Color border)
-    {
-        area.Width = Math.Max(area.Width, PanelCornerSize * 2);
-        area.Height = Math.Max(area.Height, PanelCornerSize * 2);
-
-        DrawNineSlice(ModContent.Request<Texture2D>("TrueTooltips/Assets/InvBgInner").Value, area, fill);
-        DrawNineSlice(ModContent.Request<Texture2D>("TrueTooltips/Assets/InvBgBorder").Value, area, border);
-    }
-
-    /// <summary>Stretches a texture over an area while keeping its corners sharp.</summary>
-    private static void DrawNineSlice(Texture2D texture, Rectangle area, Color color)
-    {
-        const int corner = PanelCornerSize;
-        color = Color.FromNonPremultiplied(color.R, color.G, color.B, color.A);
-
-        int[] screenX = { area.Left, area.Left + corner, area.Right - corner };
-        int[] screenY = { area.Top, area.Top + corner, area.Bottom - corner };
-        int[] sourceX = { 0, corner, texture.Width - corner };
-        int[] sourceY = { 0, corner, texture.Height - corner };
-        int[] width = { corner, area.Width - corner * 2, corner };
-        int[] height = { corner, area.Height - corner * 2, corner };
-
-        for (int column = 0; column < 3; column++)
-        {
-            for (int row = 0; row < 3; row++)
-            {
-                var destination = new Rectangle(screenX[column], screenY[row], width[column], height[row]);
-                var source = new Rectangle(sourceX[column], sourceY[row], corner, corner);
-                Main.spriteBatch.Draw(texture, destination, source, color);
-            }
-        }
-    }
-
-    /// <summary>What the item would consume right now, in the same order the game picks it. Null if it has none.</summary>
-    private static Item FindAmmo(Item item)
-    {
-        if (item.fishingPole > 0)
-        {
-            // Player.Fishing_GetBait is private: ammo slots first, then the main inventory.
-            Item[] inventory = Player.inventory;
-            return inventory[54..58].Concat(inventory[..50]).FirstOrDefault(i => i.stack > 0 && i.bait > 0);
-        }
-
-        if (item.useAmmo > 0)
-            return Player.ChooseAmmo(item);
-
-        if (item.tileWand > 0)
-            return Array.Find(Player.inventory, i => i.type == item.tileWand && i.stack > 0);
-
-        return null;
     }
 
     /// <summary>The Coin Gun has no damage of its own, so the game leaves out its stat lines.</summary>
@@ -290,7 +164,7 @@ internal class TooltipGlobalItem : GlobalItem
         if (item.IsACoin)
             return;
 
-        long price = PriceOfStack(item);
+        long price = ItemStats.PriceOfStack(item);
         if (price <= 0)
             return;
 
@@ -324,26 +198,6 @@ internal class TooltipGlobalItem : GlobalItem
             .Select(c => $"[c/{(c.color * pulse).Hex3()}:{c.amount} {Lang.inter[c.name].Value} ]"));
     }
 
-    private static long PriceOfStack(Item item)
-    {
-        if (item.value == 0 && !item.shopCustomPrice.HasValue)
-            return 0;
-
-        Player.GetItemExpectedPrice(item, out long sellPrice, out long buyPrice);
-        if (item.buy)
-            return item.stack * buyPrice;
-
-        long sellPerItem = (item.isAShopItem || item.buyOnce ? buyPrice : sellPrice) / 5;
-        long total = sellPerItem * item.stack;
-
-        // Items just sold to a shop can be bought back at full price.
-        int sellback = Main.shopSellbackHelper.GetAmount(item);
-        if (sellback > 0)
-            total += (buyPrice - sellPerItem) * Math.Min(sellback, item.stack);
-
-        return total;
-    }
-
     private void AddModName(Item item, Item ammo, TooltipLine ammoLine, List<TooltipLine> lines, Config config)
     {
         if (config.modNameNextToItemName)
@@ -367,7 +221,7 @@ internal class TooltipGlobalItem : GlobalItem
         if (damage == null || ammo == null || !config.wpnPlusAmmoDmg)
             return;
 
-        int total = Player.GetWeaponDamage(item) + Player.GetWeaponDamage(ammo);
+        int total = ItemStats.Damage(item, ammo);
         int numberEnd = damage.Text.IndexOf(' ');
         if (numberEnd >= 0)
             damage.Text = total + damage.Text[numberEnd..];
@@ -379,9 +233,7 @@ internal class TooltipGlobalItem : GlobalItem
         if (knockback == null)
             return;
 
-        // The game adds ammo knockback before applying the player's bonuses, so this matches what actually happens.
-        float baseKnockback = item.knockBack + (ammo != null && config.wpnPlusAmmoKb ? ammo.knockBack : 0);
-        float total = Player.GetWeaponKnockback(item, baseKnockback);
+        float total = ItemStats.Knockback(item, config.wpnPlusAmmoKb ? ammo : null);
 
         // LegacyTooltip.45 is "% knockback", the percent sign is dropped.
         knockback.Text = Math.Round(total, 2) + Language.GetTextValue("LegacyTooltip.45")[1..];
@@ -393,10 +245,7 @@ internal class TooltipGlobalItem : GlobalItem
         if (speed == null)
             return;
 
-        // The reuse delay starts once the use animation ends, so one attack takes both.
-        int animationTicks = CombinedHooks.TotalAnimationTime(item.useAnimation, Player, item);
-        float delayTicks = item.reuseDelay / CombinedHooks.TotalUseSpeedMultiplier(Player, item);
-        double attacksPerSecond = Math.Round(60f / (animationTicks + delayTicks), 2);
+        double attacksPerSecond = ItemStats.AttacksPerSecond(item);
 
         speed.Text = attacksPerSecond + Language.GetTextValue(LocalizationRoot + "speedLine.Display");
     }
