@@ -39,6 +39,18 @@ internal partial class TooltipGlobalItem : GlobalItem
 
     private static Player Player => Main.LocalPlayer;
 
+    private static bool CanEdit(TooltipLine line) =>
+        line.Visible && line.Mod is "Terraria" or nameof(TrueTooltips);
+
+    private static TooltipLine FindLine(List<TooltipLine> lines, string name)
+    {
+        foreach (var line in lines)
+            if (line.Name == name && CanEdit(line))
+                return line;
+
+        return null;
+    }
+
     public override void ModifyTooltips(Item item, List<TooltipLine> lines)
     {
         Config config = Config;
@@ -74,7 +86,7 @@ internal partial class TooltipGlobalItem : GlobalItem
             ImproveSpeedLine(item, lines);
 
         if (item.ammo > 0 && !config.ammoCrit)
-            lines.Find(l => l.Name == "CritChance")?.Hide();
+            FindLine(lines, "CritChance")?.Hide();
 
         ApplyLineColors(lines, config);
     }
@@ -93,7 +105,7 @@ internal partial class TooltipGlobalItem : GlobalItem
         if (config.knockbackLine)
             stats.Add(new(Mod, "Knockback", ""));
 
-        lines.InsertRange(1, stats);
+        lines.InsertRange(Math.Min(1, lines.Count), stats);
     }
 
     private void AddVelocityLine(float velocity, List<TooltipLine> lines)
@@ -108,8 +120,8 @@ internal partial class TooltipGlobalItem : GlobalItem
     /// <summary>Coins are ammo for the Coin Gun, but the game doesn't show them as such.</summary>
     private void AddCoinLines(Item item, List<TooltipLine> lines)
     {
-        if (!lines.Exists(l => l.Name == "Damage"))
-            lines.Insert(1, new TooltipLine(Mod, "Damage", Player.GetWeaponDamage(item) + Language.GetTextValue("LegacyTooltip.3")));
+        if (FindLine(lines, "Damage") == null)
+            lines.Insert(Math.Min(1, lines.Count), new TooltipLine(Mod, "Damage", Player.GetWeaponDamage(item) + Language.GetTextValue("LegacyTooltip.3")));
 
         InsertAfterFirstFound(
             lines,
@@ -131,8 +143,8 @@ internal partial class TooltipGlobalItem : GlobalItem
     /// <summary>Returns the added line, or null if the item doesn't use ammo.</summary>
     private TooltipLine AddAmmoLine(Item item, Item ammo, List<TooltipLine> lines)
     {
-        lines.Find(l => l.Name == "NeedsBait")?.Hide();
-        lines.Find(l => l.Name == "WandConsumes")?.Hide();
+        FindLine(lines, "NeedsBait")?.Hide();
+        FindLine(lines, "WandConsumes")?.Hide();
 
         if (ammo == null && item.useAmmo <= 0 && item.fishingPole <= 0 && item.tileWand <= 0)
             return null;
@@ -141,7 +153,7 @@ internal partial class TooltipGlobalItem : GlobalItem
         if (ammo != null)
             ammoLine.SetColor(RarityColor(ammo.rare));
 
-        lines.Insert(lines.FindLastIndex(l => LinesBeforeAmmo.Contains(l.Name)) + 1, ammoLine);
+        lines.Insert(lines.FindLastIndex(l => CanEdit(l) && LinesBeforeAmmo.Contains(l.Name)) + 1, ammoLine);
         return ammoLine;
     }
 
@@ -158,7 +170,7 @@ internal partial class TooltipGlobalItem : GlobalItem
 
     private void ReplacePriceLine(Item item, List<TooltipLine> lines)
     {
-        if (item.IsACoin || item.shopSpecialCurrency >= 0 || lines.Exists(l => l.Name == "SpecialPrice"))
+        if (item.IsACoin || item.shopSpecialCurrency >= 0 || FindLine(lines, "SpecialPrice") != null)
             return;
 
         long price = ItemStats.PriceOfStack(item);
@@ -167,7 +179,7 @@ internal partial class TooltipGlobalItem : GlobalItem
 
         string label = Language.GetTextValue(item.buy ? "LegacyTooltip.50" : "LegacyTooltip.49");
         string text = $"{label} {CoinPriceText(price)}";
-        lines.Find(l => l.Name == "Price")?.Hide();
+        FindLine(lines, "Price")?.Hide();
         lines.Add(new TooltipLine(Mod, "PriceLine", text));
     }
 
@@ -181,7 +193,7 @@ internal partial class TooltipGlobalItem : GlobalItem
             (price % 100, Colors.CoinCopper, 18),
         };
 
-        float pulse = Main.mouseTextColor / 255f;
+        float pulse = TooltipLineCompat.TooltipPulse(Main.mouseTextColor) / 255f;
         return string.Concat(coins
             .Where(c => c.amount > 0)
             .Select(c => $"[c/{(c.color * pulse).Hex3()}:{c.amount} {Lang.inter[c.name].Value} ]"));
@@ -194,7 +206,7 @@ internal partial class TooltipGlobalItem : GlobalItem
             if (ammoLine != null && ammo?.ModItem != null)
                 ammoLine.Text += " - " + ammo.ModItem.Mod.DisplayName;
 
-            TooltipLine name = lines.Find(l => l.Name == "ItemName");
+            TooltipLine name = FindLine(lines, "ItemName");
             if (name != null && item.ModItem != null)
                 name.Text += " - " + item.ModItem.Mod.DisplayName;
         }
@@ -206,7 +218,7 @@ internal partial class TooltipGlobalItem : GlobalItem
 
     private static void ImproveDamageLine(int total, List<TooltipLine> lines)
     {
-        TooltipLine damage = lines.Find(l => l.Name == "Damage");
+        TooltipLine damage = FindLine(lines, "Damage");
         if (damage == null)
             return;
 
@@ -217,7 +229,7 @@ internal partial class TooltipGlobalItem : GlobalItem
 
     private static void ImproveKnockbackLine(Item item, float? combined, List<TooltipLine> lines)
     {
-        TooltipLine knockback = lines.Find(l => l.Name == "Knockback");
+        TooltipLine knockback = FindLine(lines, "Knockback");
         if (knockback == null)
             return;
 
@@ -229,7 +241,7 @@ internal partial class TooltipGlobalItem : GlobalItem
 
     private static void ImproveSpeedLine(Item item, List<TooltipLine> lines)
     {
-        TooltipLine speed = lines.Find(l => l.Name == "Speed");
+        TooltipLine speed = FindLine(lines, "Speed");
         if (speed == null)
             return;
 
@@ -249,6 +261,9 @@ internal partial class TooltipGlobalItem : GlobalItem
     {
         foreach (TooltipLine line in lines)
         {
+            if (!CanEdit(line))
+                continue;
+
             Color? configured = line.IsBadPrefix() ? config.badMod
                 : line.IsGoodPrefix() ? config.goodMod
                 : config.LineColor(line.Name);
@@ -268,7 +283,7 @@ internal partial class TooltipGlobalItem : GlobalItem
     {
         foreach (string anchor in anchors)
         {
-            int index = lines.FindIndex(l => l.Name == anchor);
+            int index = lines.FindIndex(l => l.Name == anchor && CanEdit(l));
             if (index >= 0)
             {
                 lines.Insert(index + 1, newLine);
