@@ -3,7 +3,6 @@ Tooltips: {
 	Crit: "{0}% critical strike chance"
 	Velocity: "{0} velocity"
 	Knockback: "{0} knockback"
-	Price: "{0} {1}"
 }
 
 Configs: {
@@ -36,7 +35,7 @@ Configs: {
 
 		priceLine: {
 			Label: Better Price Line
-			Tooltip: Shows buy or sell prices with colored coins. Keeps special currencies unchanged.
+			Tooltip: Shows prices in colored text. Keeps special currencies unchanged.
 		}
 
 		speedLine: {

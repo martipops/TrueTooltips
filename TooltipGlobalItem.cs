@@ -177,8 +177,7 @@ internal partial class TooltipGlobalItem : GlobalItem
         if (price <= 0)
             return;
 
-        string label = Language.GetTextValue(item.buy ? "LegacyTooltip.50" : "LegacyTooltip.49");
-        string text = Language.GetTextValue(TextRoot + "Price", label, CoinPriceText(price));
+        string text = CoinPriceText(price);
         FindLine(lines, "Price")?.Hide();
         lines.Add(new TooltipLine(Mod, "PriceLine", text));
     }

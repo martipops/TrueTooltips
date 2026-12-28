@@ -3,7 +3,6 @@ Tooltips: {
 	Crit: "{0}%暴击率"
 	Velocity: "{0} 弹速"
 	Knockback: "{0} 击退力"
-	Price: "{0}{1}"
 }
 
 Configs: {
@@ -36,7 +35,7 @@ Configs: {
 
 		priceLine: {
 			Label: 售价详细显示
-			Tooltip: 用彩色钱币显示买价或售价。特殊货币保留原有显示方式。
+			Tooltip: 用彩色文字显示价格。特殊货币保留原有显示方式。
 		}
 
 		speedLine: {
