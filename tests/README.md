@@ -26,6 +26,8 @@ Each JSON line holds one case. Match by language, setup, original item name and 
 
 English covers the full sweep. Eleven focused setups run in both English and Simplified Chinese. See `Examples` in Recorder.cs.in. The game list includes tML's built-in lines. Two alphabetically ordered GlobalItem hooks bracket True Tooltips before hidden lines disappear. Keep new tooltip hooks between ABefore and ZAfter. Shops use the game's price path and stop before rendering. Arrays preserve order. Color is the packed override or null for game coloring. Modifier flags and embedded color tags are retained. Pulse is fixed at full brightness.
 
+To check text pulse, record once with `TT_PULSE_OFF=190` and once with `TT_PULSE_OFF=255`. Both disable the setting, vary the cursor brightness and add a Defender Medal price in each language. The two recordings should be identical.
+
 ## Changes to review in v2
 
 | Line | Wanted change | Reason |
