@@ -12,6 +12,7 @@ namespace TrueTooltips;
 
 internal partial class TooltipGlobalItem : GlobalItem
 {
+    private const string TextRoot = "Mods.TrueTooltips.Tooltips.";
     private const string LocalizationRoot = "Mods.TrueTooltips.Configs.Config.";
 
     // The ammo line goes right after the last of these, ahead of the item's description.
@@ -77,7 +78,7 @@ internal partial class TooltipGlobalItem : GlobalItem
 
         AddModName(item, ammo, ammoLine, lines, config);
         if (item.type != ItemID.CoinGun && config.wpnPlusAmmoDmg && shot.HasValue)
-            ImproveDamageLine(shot.Value.Damage, lines);
+            ImproveDamageLine(item, shot.Value.Damage, lines);
 
         if (config.knockbackLine)
             ImproveKnockbackLine(item, config.wpnPlusAmmoKb ? shot?.Knockback : null, lines);
@@ -96,8 +97,8 @@ internal partial class TooltipGlobalItem : GlobalItem
     {
         var stats = new List<TooltipLine>();
         if (config.wpnPlusAmmoDmg && shot.HasValue)
-            stats.Add(new(Mod, "Damage", shot.Value.Damage + Language.GetTextValue("LegacyTooltip.3")));
-        stats.Add(new(Mod, "CritChance", Player.GetWeaponCrit(item) + Language.GetTextValue("LegacyTooltip.41")));
+            stats.Add(new(Mod, "Damage", DamageText(item, shot.Value.Damage)));
+        stats.Add(new(Mod, "CritChance", Language.GetTextValue(TextRoot + "Crit", Player.GetWeaponCrit(item))));
 
         // These start empty and get their text from ImproveSpeedLine and ImproveKnockbackLine.
         if (config.speedLine)
@@ -112,8 +113,7 @@ internal partial class TooltipGlobalItem : GlobalItem
     {
         InsertAfterFirstFound(
             lines,
-            // LegacyTooltip.44 is "% velocity", the percent sign is dropped.
-            new TooltipLine(Mod, "Velocity", Math.Round(velocity, 2) + Language.GetTextValue("LegacyTooltip.44")[1..]),
+            new TooltipLine(Mod, "Velocity", Language.GetTextValue(TextRoot + "Velocity", Math.Round(velocity, 2))),
             "Knockback", "Speed", "CritChance", "Damage", "Equipable", "ItemName");
     }
 
@@ -121,7 +121,7 @@ internal partial class TooltipGlobalItem : GlobalItem
     private void AddCoinLines(Item item, List<TooltipLine> lines)
     {
         if (FindLine(lines, "Damage") == null)
-            lines.Insert(Math.Min(1, lines.Count), new TooltipLine(Mod, "Damage", Player.GetWeaponDamage(item) + Language.GetTextValue("LegacyTooltip.3")));
+            lines.Insert(Math.Min(1, lines.Count), new TooltipLine(Mod, "Damage", DamageText(item, Player.GetWeaponDamage(item))));
 
         InsertAfterFirstFound(
             lines,
@@ -165,7 +165,7 @@ internal partial class TooltipGlobalItem : GlobalItem
                 ? Language.GetTextValue(LocalizationRoot + "ammoLine." + key)
                 : Lang.GetItemNameValue(item.useAmmo > 0 ? item.useAmmo : item.tileWand);
 
-        return Language.GetTextValue(LocalizationRoot + "ammoLine.No") + ammoName;
+        return Language.GetTextValue(LocalizationRoot + "ammoLine.No", ammoName);
     }
 
     private void ReplacePriceLine(Item item, List<TooltipLine> lines)
@@ -178,7 +178,7 @@ internal partial class TooltipGlobalItem : GlobalItem
             return;
 
         string label = Language.GetTextValue(item.buy ? "LegacyTooltip.50" : "LegacyTooltip.49");
-        string text = $"{label} {CoinPriceText(price)}";
+        string text = Language.GetTextValue(TextRoot + "Price", label, CoinPriceText(price));
         FindLine(lines, "Price")?.Hide();
         lines.Add(new TooltipLine(Mod, "PriceLine", text));
     }
@@ -216,15 +216,14 @@ internal partial class TooltipGlobalItem : GlobalItem
         }
     }
 
-    private static void ImproveDamageLine(int total, List<TooltipLine> lines)
+    private static string DamageText(Item item, int damage) =>
+        Language.GetTextValue(TextRoot + "Damage", damage, item.DamageType.DisplayName.Value.Trim());
+
+    private static void ImproveDamageLine(Item item, int total, List<TooltipLine> lines)
     {
         TooltipLine damage = FindLine(lines, "Damage");
-        if (damage == null)
-            return;
-
-        int numberEnd = damage.Text.IndexOf(' ');
-        if (numberEnd >= 0)
-            damage.Text = total + damage.Text[numberEnd..];
+        if (damage != null)
+            damage.Text = DamageText(item, total);
     }
 
     private static void ImproveKnockbackLine(Item item, float? combined, List<TooltipLine> lines)
@@ -234,9 +233,7 @@ internal partial class TooltipGlobalItem : GlobalItem
             return;
 
         float total = combined ?? Player.GetWeaponKnockback(item);
-
-        // LegacyTooltip.45 is "% knockback", the percent sign is dropped.
-        knockback.Text = Math.Round(total, 2) + Language.GetTextValue("LegacyTooltip.45")[1..];
+        knockback.Text = Language.GetTextValue(TextRoot + "Knockback", Math.Round(total, 2));
     }
 
     private static void ImproveSpeedLine(Item item, List<TooltipLine> lines)

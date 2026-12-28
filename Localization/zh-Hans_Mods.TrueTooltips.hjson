@@ -1,3 +1,11 @@
+Tooltips: {
+	Damage: "{0} {1}"
+	Crit: "{0}%暴击率"
+	Velocity: "{0} 弹速"
+	Knockback: "{0} 击退力"
+	Price: "{0}{1}"
+}
+
 Configs: {
 	Config: {
 		DisplayName: 更好的工具提示设置
@@ -9,7 +17,7 @@ Configs: {
 				显示物品使用的弹药名称、数量和稀有度（对钓鱼竿和物品魔棒也生效）
 				如果启用“显示物品来源的模组”，则显示弹药所属的模组名称；如果背包中没有可用的弹药，则显示物品所需的弹药种类
 				'''
-			No: 无
+			No: "无{0}"
 			Bait: 鱼饵
 			Arrow: 箭矢
 			Coin: 钱币
@@ -28,13 +36,13 @@ Configs: {
 
 		priceLine: {
 			Label: 售价详细显示
-			Tooltip: 正确显示具有自定义的售价（可调整颜色且商店外可见、取代了原版的售价行显示）
+			Tooltip: 用彩色钱币显示买价或售价。特殊货币保留原有显示方式。
 		}
 
 		speedLine: {
 			Label: 攻速详细显示
-			Tooltip: 显示每秒的攻击次数（取代了原版的使用时间行显示）
-			Display: "{0} 攻击次数/秒"
+			Tooltip: 可计算时显示每秒攻击或挖掘次数。
+			Display: "每秒攻击 {0} 次"
 			Mining: "每秒挖掘 {0} 次"
 		}
 

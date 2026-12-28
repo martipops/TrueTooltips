@@ -1,3 +1,11 @@
+Tooltips: {
+	Damage: "{0} {1}"
+	Crit: "{0}% critical strike chance"
+	Velocity: "{0} velocity"
+	Knockback: "{0} knockback"
+	Price: "{0} {1}"
+}
+
 Configs: {
 	Config: {
 		DisplayName: Config
@@ -9,7 +17,7 @@ Configs: {
 				Shows the item's ammo's name, amount and rarity, shows the mod that adds the ammo if "Mod name next to item name" is on and shows the ammo the item needs if the item has no ammo.
 				Works with fishing poles and tile wands.
 				'''
-			No: "No "
+			No: "No {0}"
 			Bait: Bait
 			Arrow: Arrow
 			Coin: Coin
@@ -28,12 +36,12 @@ Configs: {
 
 		priceLine: {
 			Label: Better Price Line
-			Tooltip: Correct sell price for items with custom price, always visible, better color coding, cleaner. Replaces vanilla price line.
+			Tooltip: Shows buy or sell prices with colored coins. Keeps special currencies unchanged.
 		}
 
 		speedLine: {
 			Label: Better Speed Line
-			Tooltip: Shows attacks per second. Replaces vanilla speed line.
+			Tooltip: Shows attacks or mining hits per second when known.
 			Display: "{0} attacks per second"
 			Mining: "{0} mining hits per second"
 		}
