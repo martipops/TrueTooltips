@@ -1,0 +1,167 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Text.Json;
+using Terraria;
+using Terraria.ID;
+using Terraria.Localization;
+using Terraria.ModLoader;
+using Terraria.UI;
+
+namespace TrueTooltips;
+
+// tML loads globals by full name. Capture before hidden lines are removed.
+public class ABefore : GlobalItem
+{
+    public override void ModifyTooltips(Item item, List<TooltipLine> lines) =>
+        Recorder.Game = Recorder.Snapshot(lines);
+}
+
+public class ZAfter : GlobalItem
+{
+    public override void ModifyTooltips(Item item, List<TooltipLine> lines)
+    {
+        Recorder.Modified = Recorder.Snapshot(lines);
+        if (Main.npcShop > 0) throw new Captured();
+    }
+}
+
+internal class Captured : Exception { }
+
+public class Recorder : ModSystem
+{
+    private static readonly MethodInfo Draw = typeof(Main).GetMethod("MouseText_DrawItemTooltip",
+        BindingFlags.Instance | BindingFlags.NonPublic);
+    internal static object Game, Modified;
+    private StreamWriter output;
+    private int count;
+
+    internal static object Snapshot(List<TooltipLine> lines) => lines.Select(line => new
+    {
+        line.Mod, line.Name, line.Text, line.Visible, Color = line.OverrideColor?.PackedValue,
+        line.IsModifier, line.IsModifierBad
+    }).ToArray();
+
+    public override void PostAddRecipes()
+    {
+        try
+        {
+            using (output = File.CreateText("cases.jsonl"))
+            {
+                Main.mouseTextColor = byte.MaxValue;
+                LanguageManager.Instance.SetLanguage("en-US");
+                Main.player[Main.myPlayer] = new Player();
+                for (int type = 1; type < ItemLoader.ItemCount; type++)
+                {
+                    var item = new Item(type);
+                    Record("base", item, type);
+                    if (item.IsAir) continue;
+                    for (int prefix = 1; prefix < PrefixLoader.PrefixCount; prefix++)
+                    {
+                        if (!item.CanApplyPrefix(prefix)) continue;
+                        var variant = new Item(type);
+                        if (!variant.Prefix(prefix) || variant.prefix != prefix)
+                            throw new Exception($"Rejected {type}/{prefix}");
+                        Record("base", variant, type);
+                    }
+                }
+                Examples();
+                LanguageManager.Instance.SetLanguage("zh-Hans");
+                ItemTooltip.InvalidateTooltips();
+                Examples();
+            }
+            File.Move("cases.jsonl", "complete.jsonl");
+            Console.WriteLine($"Recorded {count} cases");
+            Environment.Exit(0);
+        }
+        catch (Exception error)
+        {
+            Console.Error.WriteLine(error);
+            Environment.Exit(1);
+        }
+    }
+
+    private void Record(string setup, Item item, int? sourceId = null)
+    {
+        Main.HoverItem = item;
+        Game = Modified = null;
+        try
+        {
+            if (item.IsAir)
+                Game = Modified = Array.Empty<object>();
+            else if (Main.npcShop > 0)
+                Draw.Invoke(Main.instance, new object[5]);
+            else
+                Collect(item);
+        }
+        catch (TargetInvocationException error) when (error.InnerException is Captured)
+        {
+            // Shop prices are added inside the draw method. Stop before it touches fonts.
+        }
+        catch (Exception error)
+        {
+            throw new Exception($"Failed {setup} {item.type}/{item.prefix}", error);
+        }
+        if (Game == null || Modified == null) throw new Exception("Missing tooltip capture");
+        output.WriteLine(JsonSerializer.Serialize(new
+        {
+            language = Language.ActiveCulture.Name, setup,
+            item = ItemID.Search.GetName(sourceId ?? item.type), id = sourceId ?? item.type,
+            prefix = item.prefix == 0 ? "None" : PrefixID.Search.GetName(item.prefix),
+            item.type, prefixId = item.prefix, game = Game, mod = Modified
+        }));
+        count++;
+    }
+
+    private static void Collect(Item item)
+    {
+        const int capacity = 128;
+        var names = new string[capacity];
+        var text = new string[capacity];
+        var modifiers = new bool[capacity];
+        var negative = new bool[capacity];
+        int logo = -1, research = -1, length = 1;
+        Main.MouseText_DrawItemTooltip_GetLinesInfo(item, ref logo, ref research, item.knockBack,
+            ref length, text, modifiers, negative, names, out int prefix);
+        ItemLoader.ModifyTooltips(item, ref length, names, ref text, ref modifiers, ref negative,
+            ref logo, out _, prefix);
+    }
+
+    private void Examples()
+    {
+        var player = Main.player[Main.myPlayer] = new Player();
+        const int ammoSlot = 54;
+        var bow = new Item(ItemID.WoodenBow);
+        Record("empty", bow);
+        player.inventory[ammoSlot] = new Item(ItemID.WoodenArrow);
+        Record("arrows", bow);
+        foreach (int quiver in new[] { ItemID.MoltenQuiver, ItemID.MagicQuiver })
+        {
+            player = Main.player[Main.myPlayer] = new Player();
+            player.inventory[ammoSlot] = new Item(ItemID.WoodenArrow);
+            player.ApplyEquipFunctional(new Item(quiver), false);
+            if (!player.magicQuiver || player.hasMoltenQuiver != (quiver == ItemID.MoltenQuiver))
+                throw new Exception("Quiver was not applied");
+            Record(ItemID.Search.GetName(quiver), bow);
+        }
+        player = Main.player[Main.myPlayer] = new Player();
+        player.GetAttackSpeed(DamageClass.Melee) += 0.25f;
+        Record("melee25", new Item(ItemID.IronBroadsword));
+        player = Main.player[Main.myPlayer] = new Player();
+        player.inventory[50] = new Item(ItemID.GoldCoin);
+        Record("gold", new Item(ItemID.CoinGun));
+        player.inventory[ammoSlot] = new Item(ItemID.Worm);
+        Record("bait", new Item(ItemID.WoodFishingPole));
+        player.inventory[ammoSlot] = new Item(ItemID.RocketI);
+        Record("rocket", new Item(ItemID.RocketLauncher));
+        Record("wings", new Item(ItemID.AngelWings));
+        player = Main.player[Main.myPlayer] = new Player();
+        Main.SetNPCShopIndex(1);
+        player.discountAvailable = true;
+        Record("discount", new Item(ItemID.WoodenBow) { buy = true, isAShopItem = true });
+        Record("cheap", new Item(ItemID.Wood) { value = 1, stack = 10 });
+        Main.SetNPCShopIndex(0);
+    }
+}
