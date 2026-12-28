@@ -46,7 +46,7 @@ Configs: {
 		wingFlyTimeLine: {
 			Label: 翅膀飞行时间
 			Tooltip: 显示翅膀的飞行时间
-			Unit: 飞行时间: {0}
+			Unit: "飞行时间：{0} 秒"
 		}
 
 		wpnPlusAmmoDmg: {

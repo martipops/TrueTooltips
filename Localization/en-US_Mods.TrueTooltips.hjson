@@ -46,7 +46,7 @@ Configs: {
 		wingFlyTimeLine: {
 			Label: Wing Fly Time
 			Tooltip: Shows the flight time of wings
-			Unit: Fly Time: {0}
+			Unit: "Flight time: {0} s"
 		}
 
 		wpnPlusAmmoDmg: {

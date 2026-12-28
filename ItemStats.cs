@@ -77,7 +77,10 @@ internal static class ItemStats
         return new Shot(damage, knockback, speed);
     }
 
-    public const int TicksPerSecond = 60;
+    private const int TicksPerSecond = 60;
+
+    public static double FlightSeconds(int wingSlot) =>
+        Math.Round((double)ArmorIDs.Wing.Sets.Stats[wingSlot].FlyTime / TicksPerSecond, 2);
 
     public static double MiningRate(Item item)
     {

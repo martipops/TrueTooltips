@@ -55,7 +55,7 @@ internal partial class TooltipGlobalItem : GlobalItem
         if (item.IsACoin)
             AddCoinLines(item, lines);
 
-        if (config.wingFlyTimeLine && item.wingSlot > 0)
+        if (config.wingFlyTimeLine && item.wingSlot > 0 && item.wingSlot < ArmorIDs.Wing.Sets.Stats.Length)
             AddWingTimeLine(item, lines);
 
         TooltipLine ammoLine = config.ammoLine ? AddAmmoLine(item, ammo, lines) : null;
@@ -121,7 +121,7 @@ internal partial class TooltipGlobalItem : GlobalItem
 
     private void AddWingTimeLine(Item item, List<TooltipLine> lines)
     {
-        int flyTime = ArmorIDs.Wing.Sets.Stats[item.wingSlot].FlyTime;
+        double flyTime = ItemStats.FlightSeconds(item.wingSlot);
         InsertAfterFirstFound(
             lines,
             new TooltipLine(Mod, "WingTime", Language.GetTextValue(LocalizationRoot + "wingFlyTimeLine.Unit", flyTime)),
