@@ -34,7 +34,8 @@ Configs: {
 		speedLine: {
 			Label: 攻速详细显示
 			Tooltip: 显示每秒的攻击次数（取代了原版的使用时间行显示）
-			Display: " 攻击次数/秒"
+			Display: "{0} 攻击次数/秒"
+			Mining: "每秒挖掘 {0} 次"
 		}
 
 		knockbackLine: {

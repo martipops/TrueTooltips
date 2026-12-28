@@ -245,9 +245,15 @@ internal partial class TooltipGlobalItem : GlobalItem
         if (speed == null)
             return;
 
-        double attacksPerSecond = ItemStats.AttacksPerSecond(item);
+        if (item.pick > 0)
+        {
+            speed.Text = Language.GetTextValue(LocalizationRoot + "speedLine.Mining", ItemStats.MiningRate(item));
+            return;
+        }
 
-        speed.Text = attacksPerSecond + Language.GetTextValue(LocalizationRoot + "speedLine.Display");
+        string rate = ItemStats.AttackRate(item);
+        if (rate != null)
+            speed.Text = Language.GetTextValue(LocalizationRoot + "speedLine.Display", rate);
     }
 
     /// <summary>Alpha 0 hides a line. White means keep the color the line already has.</summary>

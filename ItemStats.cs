@@ -72,11 +72,43 @@ internal static class ItemStats
         return new Shot(damage, knockback, speed);
     }
 
-    public static double AttacksPerSecond(Item item)
+    public const int TicksPerSecond = 60;
+
+    public static double MiningRate(Item item)
     {
-        // The reuse delay starts once the use animation ends, so one attack takes both.
-        int animationTicks = CombinedHooks.TotalAnimationTime(item.useAnimation, Player, item);
-        float delayTicks = item.reuseDelay / CombinedHooks.TotalUseSpeedMultiplier(Player, item);
-        return Math.Round(60f / (animationTicks + delayTicks), 2);
+        float multiplier = item.channel ? 1f : Player.pickSpeed;
+        int ticks = CombinedHooks.TotalUseTime(item.useTime * multiplier, Player, item);
+        // Held tools reset their countdown on the tick after zero.
+        return Rate(item.channel ? ticks + 1 : ticks);
     }
+
+    public static string AttackRate(Item item)
+    {
+        // These held projectiles time their own volleys independently of item speed.
+        const int initialInterval = 24, laserInterval = 6, phantasmInterval = 18;
+        if (item.type == ItemID.LaserMachinegun)
+            return $"{Rate(initialInterval)}-{Rate(laserInterval)}";
+        if (item.type == ItemID.Phantasm)
+            return $"{Rate(initialInterval)}-{Rate(phantasmInterval)}";
+
+        if (item.channel || ItemID.Sets.Yoyo[item.type] || ItemID.Sets.gunProj[item.type] ||
+            item.useTime <= 0 || item.useAnimation <= 0)
+            return null;
+
+        int animation = CombinedHooks.TotalAnimationTime(item.useAnimation, Player, item);
+        int delay = (int)(item.reuseDelay / CombinedHooks.TotalUseSpeedMultiplier(Player, item));
+        int shots = 1;
+        if (item.shoot > 0 && !item.shootsEveryUse && item.useAnimation > item.useTime)
+        {
+            int interval = CombinedHooks.TotalUseTime(item.useTime, Player, item);
+            shots = 1 + (animation - 1) / interval;
+            if (item.useLimitPerAnimation is int limit)
+                shots = Math.Min(shots, limit);
+        }
+
+        return Rate(animation + delay, shots).ToString();
+    }
+
+    private static double Rate(int ticks, int uses = 1) =>
+        Math.Round((double)TicksPerSecond * uses / ticks, 2);
 }

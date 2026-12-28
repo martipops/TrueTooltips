@@ -34,7 +34,8 @@ Configs: {
 		speedLine: {
 			Label: Better Speed Line
 			Tooltip: Shows attacks per second. Replaces vanilla speed line.
-			Display: " attacks per second"
+			Display: "{0} attacks per second"
+			Mining: "{0} mining hits per second"
 		}
 
 		knockbackLine: {
