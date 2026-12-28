@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using Terraria;
+using Terraria.ID;
 using Terraria.ModLoader;
 
 namespace TrueTooltips;
@@ -20,7 +21,7 @@ internal static class ItemStats
         }
 
         if (item.useAmmo > 0)
-            return Player.ChooseAmmo(item);
+            return TooltipLineCompat.ChooseAmmo(Player, item);
 
         if (item.tileWand > 0)
             return Array.Find(Player.inventory, i => i.type == item.tileWand && i.stack > 0);
@@ -48,13 +49,27 @@ internal static class ItemStats
         return total;
     }
 
-    public static int Damage(Item item, Item ammo) =>
-        Player.GetWeaponDamage(item) + Player.GetWeaponDamage(ammo);
+    public readonly record struct Shot(int Damage, float Knockback, float Velocity);
 
-    public static float Knockback(Item item, Item ammo)
+    public static Shot? PreviewShot(Item weapon, Item ammo)
     {
-        float baseKnockback = item.knockBack + (ammo?.knockBack ?? 0);
-        return Player.GetWeaponKnockback(item, baseKnockback);
+        if (weapon.useAmmo <= 0 || ammo == null)
+            return null;
+
+        if (!Player.PickAmmo(weapon, out _, out float speed, out int damage, out float knockback,
+                out int ammoType, dontConsume: true) || ammoType != ammo.type)
+            return null;
+
+        // PickAmmo's public overload applies player knockback before ammo. Firing applies it after.
+        if (weapon.ModItem == null && ammo.ModItem == null)
+        {
+            const float quiverBonus = 1.1f;
+            bool quiver = Player.magicQuiver && (weapon.useAmmo == AmmoID.Arrow || weapon.useAmmo == AmmoID.Stake);
+            float weaponKnockback = weapon.knockBack * (quiver ? quiverBonus : 1);
+            knockback = Player.GetWeaponKnockback(weapon, weaponKnockback + ammo.knockBack);
+        }
+
+        return new Shot(damage, knockback, speed);
     }
 
     public static double AttacksPerSecond(Item item)

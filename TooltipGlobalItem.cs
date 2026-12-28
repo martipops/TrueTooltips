@@ -42,13 +42,15 @@ internal partial class TooltipGlobalItem : GlobalItem
     public override void ModifyTooltips(Item item, List<TooltipLine> lines)
     {
         Config config = Config;
-        Item ammo = config.ammoLine ? ItemStats.FindAmmo(item) : null;
+        bool combine = config.wpnPlusAmmoDmg || config.wpnPlusAmmoKb || config.wpnPlusAmmoVelocity;
+        Item ammo = config.ammoLine || (combine && item.useAmmo > 0) ? ItemStats.FindAmmo(item) : null;
+        var shot = combine ? ItemStats.PreviewShot(item, ammo) : null;
 
         if (item.type == ItemID.CoinGun)
-            AddCoinGunLines(item, lines, config);
+            AddCoinGunLines(item, lines, config, shot);
 
         if (config.velocityLine.A > 0 && item.shootSpeed > 0)
-            AddVelocityLine(item, ammo, lines, config);
+            AddVelocityLine(config.wpnPlusAmmoVelocity ? shot?.Velocity ?? item.shootSpeed : item.shootSpeed, lines);
 
         if (item.IsACoin)
             AddCoinLines(item, lines);
@@ -62,10 +64,11 @@ internal partial class TooltipGlobalItem : GlobalItem
             ReplacePriceLine(item, lines);
 
         AddModName(item, ammo, ammoLine, lines, config);
-        ImproveDamageLine(item, ammo, lines, config);
+        if (item.type != ItemID.CoinGun && config.wpnPlusAmmoDmg && shot.HasValue)
+            ImproveDamageLine(shot.Value.Damage, lines);
 
         if (config.knockbackLine)
-            ImproveKnockbackLine(item, ammo, lines, config);
+            ImproveKnockbackLine(item, config.wpnPlusAmmoKb ? shot?.Knockback : null, lines);
 
         if (config.speedLine)
             ImproveSpeedLine(item, lines);
@@ -77,13 +80,12 @@ internal partial class TooltipGlobalItem : GlobalItem
     }
 
     /// <summary>The Coin Gun has no damage of its own, so the game leaves out its stat lines.</summary>
-    private void AddCoinGunLines(Item item, List<TooltipLine> lines, Config config)
+    private void AddCoinGunLines(Item item, List<TooltipLine> lines, Config config, ItemStats.Shot? shot)
     {
-        var stats = new List<TooltipLine>
-        {
-            new(Mod, "Damage", "0" + Language.GetTextValue("LegacyTooltip.3")),
-            new(Mod, "CritChance", Player.GetWeaponCrit(item) + Language.GetTextValue("LegacyTooltip.41")),
-        };
+        var stats = new List<TooltipLine>();
+        if (config.wpnPlusAmmoDmg && shot.HasValue)
+            stats.Add(new(Mod, "Damage", shot.Value.Damage + Language.GetTextValue("LegacyTooltip.3")));
+        stats.Add(new(Mod, "CritChance", Player.GetWeaponCrit(item) + Language.GetTextValue("LegacyTooltip.41")));
 
         // These start empty and get their text from ImproveSpeedLine and ImproveKnockbackLine.
         if (config.speedLine)
@@ -94,9 +96,8 @@ internal partial class TooltipGlobalItem : GlobalItem
         lines.InsertRange(1, stats);
     }
 
-    private void AddVelocityLine(Item item, Item ammo, List<TooltipLine> lines, Config config)
+    private void AddVelocityLine(float velocity, List<TooltipLine> lines)
     {
-        float velocity = item.shootSpeed + (ammo != null && config.wpnPlusAmmoVelocity ? ammo.shootSpeed : 0);
         InsertAfterFirstFound(
             lines,
             // LegacyTooltip.44 is "% velocity", the percent sign is dropped.
@@ -215,25 +216,24 @@ internal partial class TooltipGlobalItem : GlobalItem
         }
     }
 
-    private static void ImproveDamageLine(Item item, Item ammo, List<TooltipLine> lines, Config config)
+    private static void ImproveDamageLine(int total, List<TooltipLine> lines)
     {
         TooltipLine damage = lines.Find(l => l.Name == "Damage");
-        if (damage == null || ammo == null || !config.wpnPlusAmmoDmg)
+        if (damage == null)
             return;
 
-        int total = ItemStats.Damage(item, ammo);
         int numberEnd = damage.Text.IndexOf(' ');
         if (numberEnd >= 0)
             damage.Text = total + damage.Text[numberEnd..];
     }
 
-    private static void ImproveKnockbackLine(Item item, Item ammo, List<TooltipLine> lines, Config config)
+    private static void ImproveKnockbackLine(Item item, float? combined, List<TooltipLine> lines)
     {
         TooltipLine knockback = lines.Find(l => l.Name == "Knockback");
         if (knockback == null)
             return;
 
-        float total = ItemStats.Knockback(item, config.wpnPlusAmmoKb ? ammo : null);
+        float total = combined ?? Player.GetWeaponKnockback(item);
 
         // LegacyTooltip.45 is "% knockback", the percent sign is dropped.
         knockback.Text = Math.Round(total, 2) + Language.GetTextValue("LegacyTooltip.45")[1..];

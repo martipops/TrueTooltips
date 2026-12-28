@@ -1,4 +1,5 @@
 using Microsoft.Xna.Framework;
+using Terraria;
 using Terraria.ModLoader;
 
 namespace TrueTooltips;
@@ -9,6 +10,8 @@ namespace TrueTooltips;
 /// </summary>
 internal static class TooltipLineCompat
 {
+    public static Item ChooseAmmo(Player player, Item weapon) => player.ChooseAmmo(weapon);
+
     public static void SetColor(this TooltipLine line, Color color) => line.OverrideColor = color;
 
     public static bool IsGoodPrefix(this TooltipLine line) => line.IsModifier && !line.IsModifierBad;
