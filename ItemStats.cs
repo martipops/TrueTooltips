@@ -31,17 +31,22 @@ internal static class ItemStats
 
     public static long PriceOfStack(Item item)
     {
-        if (item.value == 0 && !item.shopCustomPrice.HasValue)
+        if (item.GetStoreValue() <= 0)
             return 0;
 
         Player.GetItemExpectedPrice(item, out long sellPrice, out long buyPrice);
         if (item.buy)
             return item.stack * buyPrice;
 
-        long sellPerItem = (item.isAShopItem || item.buyOnce ? buyPrice : sellPrice) / 5;
+        const int sellDivisor = 5;
+        long value = item.isAShopItem || item.buyOnce ? buyPrice : sellPrice;
+        if (value <= 0)
+            return 0;
+
+        long sellPerItem = Math.Max(1, value / sellDivisor);
         long total = sellPerItem * item.stack;
 
-        // Items just sold to a shop can be bought back at full price.
+        // Recently purchased items sell back for the full price.
         int sellback = Main.shopSellbackHelper.GetAmount(item);
         if (sellback > 0)
             total += (buyPrice - sellPerItem) * Math.Min(sellback, item.stack);

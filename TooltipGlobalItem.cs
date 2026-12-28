@@ -158,29 +158,17 @@ internal partial class TooltipGlobalItem : GlobalItem
 
     private void ReplacePriceLine(Item item, List<TooltipLine> lines)
     {
-        TooltipLine specialPrice = lines.Find(l => l.Name == "SpecialPrice");
-        specialPrice?.Hide();
-        lines.Find(l => l.Name == "Price")?.Hide();
-
-        if (item.IsACoin)
+        if (item.IsACoin || item.shopSpecialCurrency >= 0 || lines.Exists(l => l.Name == "SpecialPrice"))
             return;
 
         long price = ItemStats.PriceOfStack(item);
         if (price <= 0)
             return;
 
-        string text = item.shopSpecialCurrency >= 0 ? SpecialPriceText(item, specialPrice) : CoinPriceText(price);
-        if (text != "")
-            lines.Add(new TooltipLine(Mod, "PriceLine", text));
-    }
-
-    private static string SpecialPriceText(Item item, TooltipLine specialPrice)
-    {
-        if (!item.buy || specialPrice == null)
-            return "";
-
-        // Drop the leading "Buy price:".
-        return specialPrice.Text.Replace(Language.GetTextValue("LegacyTooltip.50"), "").TrimStart();
+        string label = Language.GetTextValue(item.buy ? "LegacyTooltip.50" : "LegacyTooltip.49");
+        string text = $"{label} {CoinPriceText(price)}";
+        lines.Find(l => l.Name == "Price")?.Hide();
+        lines.Add(new TooltipLine(Mod, "PriceLine", text));
     }
 
     private static string CoinPriceText(long price)
