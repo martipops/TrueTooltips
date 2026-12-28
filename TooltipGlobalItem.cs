@@ -292,9 +292,13 @@ internal partial class TooltipGlobalItem : GlobalItem
 
     private static Color RarityColor(int rare)
     {
-        if (rare >= ItemRarityID.Count)
-            return RarityLoader.GetRarity(rare)?.RarityColor ?? Color.White;
+        if (rare >= ItemRarityID.Count && RarityLoader.GetRarity(rare) is { } rarity)
+            return rarity.RarityColor;
 
-        return ItemRarity.GetColor(rare);
+        if (rare is ItemRarityID.Quest or ItemRarityID.Gray or >= ItemRarityID.Blue and <= ItemRarityID.Purple)
+            return ItemRarity.GetColor(rare);
+
+        byte pulse = TooltipLineCompat.TooltipPulse(Main.mouseTextColor);
+        return new Color(pulse, pulse, pulse, pulse);
     }
 }
